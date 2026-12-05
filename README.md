@@ -26,23 +26,27 @@ A lightweight, standalone authentication and session management service built wi
 
 ```text
 DualTokenAuth/
-├── config.py      # Environment configuration via pydantic-settings
-├── security.py    # Argon2 password hashing, JWT encode/decode, SHA-256 token hashing
-├── db.py          # Async SQLite schema & atomic token/session operations
-├── schemas.py     # Pydantic v2 request/response schemas
-└── main.py        # FastAPI application and auth endpoints
+├── config.py          # Environment configuration via pydantic-settings
+├── security.py        # Argon2 password hashing, JWT encode/decode, SHA-256 token hashing
+├── db.py              # Async SQLite schema & atomic token/session operations
+├── schemas.py         # Pydantic v2 request/response schemas
+├── main.py            # FastAPI application and auth endpoints
+└── tests/
+    ├── conftest.py    # Isolated temporary SQLite DB & httpx AsyncClient fixture
+    └── test_auth.py   # Security & integration edge-case test suite
 ```
 
 ## API Endpoints
 
-| Method | Endpoint | Description | Status |
-|---|---|---|---|
-| `POST` | `/auth/register` | Register a new user | Implemented |
-| `POST` | `/auth/login` | Authenticate and issue Access + Refresh token pair | Implemented |
-| `POST` | `/auth/refresh` | Rotate refresh token (with Device Binding & Reuse Detection) | In progress |
-| `POST` | `/auth/logout` | Revoke the current session | In progress |
-| `GET` | `/auth/sessions` | List all active sessions for the current user | In progress |
-| `DELETE` | `/auth/sessions/{session_id}` | Revoke a specific session | In progress |
+| Method | Endpoint | Description |
+|---|---|---|
+| `POST` | `/auth/register` | Register a new user |
+| `POST` | `/auth/login` | Authenticate and issue Access + Refresh token pair |
+| `POST` | `/auth/refresh` | Rotate refresh token (with Device Binding & Reuse Detection) |
+| `POST` | `/auth/logout` | Revoke the current session |
+| `GET` | `/auth/sessions` | List all active sessions for the current user |
+| `DELETE` | `/auth/sessions/{session_id}` | Revoke a specific session (owner-verified) |
+| `DELETE` | `/auth/sessions` | Revoke all active sessions for the current user |
 
 ## Getting Started
 
@@ -61,7 +65,7 @@ Activate the virtual environment:
 ### 2. Install dependencies
 
 ```bash
-pip install fastapi uvicorn pydantic-settings email-validator pyjwt argon2-cffi aiosqlite
+pip install fastapi uvicorn pydantic-settings email-validator pyjwt argon2-cffi aiosqlite pytest pytest-asyncio httpx
 ```
 
 ### 3. Configure environment variables
@@ -89,3 +93,13 @@ uvicorn main:app --reload
 ```
 
 Interactive API docs will be available at `http://127.0.0.1:8000/docs`.
+
+## Running Tests
+
+Run the integration and security test suite:
+
+```bash
+pytest -v
+```
+
+The suite covers JWT tampering (`alg: none`, expired/missing claims, forged signatures), token rotation chains, cross-device Reuse Detection, Device Binding mismatch revocation, session IDOR protection, and concurrent refresh race conditions.
