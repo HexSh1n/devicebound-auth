@@ -42,7 +42,7 @@ async def get_user_by_id(uid: int):
         db.row_factory = aiosqlite.Row
         async with db.execute("SELECT * FROM users WHERE id = ?", (uid,)) as cursor:
             row = await cursor.fetchone()
-            return row if row else None
+            return dict(row) if row else None
 
 async def get_user_by_email(email: str):
     async with aiosqlite.connect(settings.DB_PATH) as db:

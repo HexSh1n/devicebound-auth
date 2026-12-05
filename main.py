@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException, status
 import security
+import datetime
 from schemas import *
 import db
 
@@ -33,4 +34,39 @@ async def register(data: RegisterRequest):
         return {"id": id, "email": data.email, "role": "user"}
     else:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail='Email already in use')
+
+@app.post('/auth/refresh', response_model=TokenPairResponse)
+async def refresh(data: RefreshRequest, request: Request):
+    token_hash = security.hash_token(data.refresh_token)
+    stored = await db.get_token_by_hash(token_hash)
     
+    if not stored:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid refresh token")
+
+    ip = request.client.host if request.client else "unknown"
+    user_agent = request.headers.get('user-agent', 'unknown')
+
+    if stored['is_revoked'] == 1:
+        await db.revoke_all(stored['user_id'])
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail='Already revoked')
+    
+    if datetime.datetime.now(datetime.timezone.utc) > datetime.datetime.fromisoformat(stored['expires_at']):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+    
+    if ip != stored['ip_address'] or user_agent != stored['user_agent']:
+        await db.revoke_token(stored["id"], stored["user_id"])
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+    
+    raw_refresh = security.generate_refresh_token()
+    new_hash = security.hash_token(raw_refresh)
+    new_id = await db.rotate_refresh_token(stored['user_id'], stored['family_id'], new_hash,
+                                  user_agent, ip, stored['id'])
+    if new_id is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+
+    user = await db.get_user_by_id(stored['user_id'])
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+    
+    new_access = security.create_access_token(str(user['id']), user['role'])
+    return {"access_token": new_access, "refresh_token": raw_refresh, 'token_type': 'bearer'}
