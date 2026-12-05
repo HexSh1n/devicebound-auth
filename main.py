@@ -1,5 +1,8 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request, HTTPException, status
+from fastapi import Depends
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from jwt import InvalidTokenError
 import security
 import datetime
 from schemas import *
@@ -11,6 +14,14 @@ async def lifespan(app: FastAPI):
     yield
 
 app = FastAPI(title="Dual Token Auth Service", lifespan=lifespan)
+bearer_scheme = HTTPBearer()
+
+def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme)) -> dict:
+    try:
+        user = security.check_token(credentials.credentials)
+    except InvalidTokenError:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED)
+    return user
 
 @app.post('/auth/login', response_model=TokenPairResponse)
 async def login(data: LoginRequest, request: Request):
@@ -70,3 +81,35 @@ async def refresh(data: RefreshRequest, request: Request):
     
     new_access = security.create_access_token(str(user['id']), user['role'])
     return {"access_token": new_access, "refresh_token": raw_refresh, 'token_type': 'bearer'}
+
+@app.get('/auth/sessions', response_model=list[SessionResponse])
+async def get_sessions(current_user: dict = Depends(get_current_user)):
+    user_id = int(current_user['sub'])
+    sessions = await db.get_all_sessions(user_id)
+    return sessions
+
+@app.delete('/auth/sessions/{session_id}')
+async def delete_session(session_id: int, current_user: dict = Depends(get_current_user)):
+    delete = await db.revoke_token(session_id, int(current_user['sub']))
+    if not delete:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND)
+    return {'deleted': True}
+
+@app.post('/auth/logout')
+async def logout(data: RefreshRequest):
+    token = await db.get_token_by_hash(security.hash_token(data.refresh_token))
+    if token is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED)
+    
+    check = await db.revoke_token(token['id'], token['user_id'])
+    if not check:
+        raise HTTPException(status.HTTP_409_CONFLICT)
+    
+    return {'logout': True}
+
+@app.delete('/auth/sessions')
+async def delete_all_sessions(current_user: dict = Depends(dependency=get_current_user)):
+    check = await db.revoke_all(int(current_user['sub']))
+    if not check:
+        raise HTTPException(status.HTTP_404_NOT_FOUND)
+    return {'deleted': check}

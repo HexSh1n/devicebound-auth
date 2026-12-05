@@ -101,7 +101,7 @@ async def revoke_all(user_id: int):
     async with aiosqlite.connect(settings.DB_PATH) as db:
         async with db.execute('UPDATE refresh_tokens SET is_revoked = 1 WHERE user_id = ? AND is_revoked = 0', (user_id,)) as cursor:
             await db.commit()
-            return cursor.rowcount > 0
+            return cursor.rowcount
 
 async def get_all_sessions(user_id: int):
     async with aiosqlite.connect(settings.DB_PATH) as db:
