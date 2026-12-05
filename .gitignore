@@ -1,0 +1,13 @@
+.env
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+.pytest_cache/
+.vscode/
+for_tests.py
+dtas_architecture.md
