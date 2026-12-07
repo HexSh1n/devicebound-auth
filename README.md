@@ -1,4 +1,4 @@
-# Dual Token Auth Service (DTAS)
+# devicebound-auth
 
 A lightweight, standalone authentication and session management service built with **FastAPI**, implementing a dual-token architecture (**stateless JWT Access Tokens** + **stateful Refresh Tokens**) with strict security guarantees.
 
@@ -25,7 +25,7 @@ A lightweight, standalone authentication and session management service built wi
 ## Project Structure
 
 ```text
-DualTokenAuth/
+devicebound-auth/
 ├── config.py          # Environment configuration via pydantic-settings
 ├── security.py        # Argon2 password hashing, JWT encode/decode, SHA-256 token hashing
 ├── db.py              # Async SQLite schema & atomic token/session operations
@@ -53,8 +53,8 @@ DualTokenAuth/
 ### 1. Clone and create a virtual environment
 
 ```bash
-git clone https://github.com/HexSh1n/DualTokenAuth.git
-cd DualTokenAuth
+git clone https://github.com/HexSh1n/devicebound-auth.git
+cd devicebound-auth
 python -m venv .venv
 ```
 
